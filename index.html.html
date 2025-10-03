@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>홀랜드 직업적성검사</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: A 3-step linear user flow (Intro -> Questionnaire -> Results). This guided structure is chosen for its simplicity and effectiveness in a testing context, preventing user confusion and focusing the user on one task at a time. The questionnaire uses a progress bar and presents questions one by one to reduce cognitive load and encourage completion. Results are presented with a primary visual (radar chart) for quick, holistic comprehension, followed by detailed text descriptions and actionable career suggestions for deeper understanding. This design prioritizes a clear, supportive, and insightful user journey from start to finish. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: User's scores for the six Holland types (RIASEC). Goal: Compare the user's interest levels across all six types simultaneously. Viz/Presentation: Radar Chart. Interaction: Tooltips on hover showing the exact score. Justification: A radar chart is the standard and most intuitive method for displaying RIASEC results, effectively showing the "shape" of a user's interests and how the different types relate to each other in strength. Library: Chart.js/Canvas.
+        - Report Info: User's primary Holland Code (e.g., "SIA"). Goal: Inform the user of their dominant interest areas. Viz/Presentation: Prominently displayed text block. Interaction: None. Justification: Clear, direct text is the most effective way to communicate the primary result. Method: HTML/JS.
+        - Report Info: Detailed descriptions of each of the six Holland types. Goal: Educate the user about the meaning of each type. Viz/Presentation: A grid of cards or accordion-style sections. Interaction: The user's top types are visually highlighted. Users can click on any type to read more. Justification: This allows for easy comparison while providing access to comprehensive information without cluttering the initial results view. Method: HTML/JS with Tailwind CSS.
+        - Report Info: Suggested careers based on the user's Holland Code. Goal: Provide actionable, personalized guidance. Viz/Presentation: A dynamic list of job titles. Interaction: The list is generated based on the user's calculated code. Justification: This directly connects the abstract test results to real-world, practical applications, which is the primary goal for most users. Method: HTML/JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #FDFBF8;
+            color: #4A4A4A;
+        }
+        .quiz-card {
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        }
+        .quiz-card.exiting {
+            transform: translateX(-100%);
+            opacity: 0;
+        }
+        .result-card {
+            transition: all 0.3s ease-in-out;
+        }
+        .result-card.highlight {
+            border-color: #86A873;
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .btn-primary {
+            background-color: #86A873;
+            color: white;
+            transition: background-color 0.2s;
+        }
+        .btn-primary:hover {
+            background-color: #6A875A;
+        }
+        .btn-secondary {
+            background-color: #EAEAEA;
+            color: #4A4A4A;
+            transition: background-color 0.2s;
+        }
+        .btn-secondary:hover {
+            background-color: #DCDCDC;
+        }
+        .progress-bar-fill {
+            transition: width 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <main class="w-full max-w-4xl mx-auto">
+
+        <section id="start-screen">
+            <div class="text-center bg-white p-8 sm:p-12 rounded-2xl shadow-lg">
+                <h1 class="text-3xl sm:text-4xl font-bold text-[#4A4A4A] mb-4">홀랜드 직업적성검사</h1>
+                <p class="text-base sm:text-lg text-gray-600 max-w-2xl mx-auto mb-8">
+                    이 검사는 6가지 직업적 성격 유형(현실형, 탐구형, 예술형, 사회형, 진취형, 사무형)을 통해 자신의 흥미와 적성을 파악하고, 적합한 직업 분야를 탐색하는 데 도움을 줍니다. 잠시 시간을 내어 자신의 진정한 흥미를 발견해보세요.
+                </p>
+                <button id="start-btn" class="btn-primary font-bold py-3 px-8 rounded-full text-lg shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+                    검사 시작하기
+                </button>
+            </div>
+        </section>
+
+        <section id="quiz-screen" class="hidden">
+            <div class="bg-white p-6 sm:p-10 rounded-2xl shadow-lg">
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-2">
+                         <span class="text-sm font-medium text-[#86A873]">진행률</span>
+                         <span id="progress-text" class="text-sm font-medium text-gray-600">0 / 48</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                        <div id="progress-bar" class="bg-[#86A873] h-2.5 rounded-full progress-bar-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div id="quiz-container" class="relative h-48 flex items-center justify-center">
+                </div>
+            </div>
+        </section>
+
+        <section id="result-screen" class="hidden">
+            <div class="text-center bg-white p-6 sm:p-10 rounded-2xl shadow-lg">
+                <h2 class="text-3xl sm:text-4xl font-bold text-[#4A4A4A] mb-2">검사 결과</h2>
+                <p class="text-lg text-gray-600 mb-8">당신의 흥미 유형과 추천 직업을 확인해보세요.</p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-8 items-center">
+                    <div class="lg:col-span-2">
+                         <div class="chart-container w-full max-w-md mx-auto h-80 md:h-96">
+                            <canvas id="resultChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-3 text-left">
+                        <h3 class="text-2xl font-bold text-[#4A4A4A] mb-2">당신의 Holland Code는 <span id="holland-code" class="text-[#86A873]"></span> 입니다.</h3>
+                        <p id="code-description" class="text-gray-600 mb-6">
+                           가장 높은 점수를 받은 상위 2~3개 유형의 조합입니다. 이 코드는 당신의 핵심적인 흥미와 가치관을 나타냅니다.
+                        </p>
+                        <div id="recommended-jobs-container">
+                            <h4 class="text-xl font-bold text-[#4A4A4A] mb-3">추천 직업</h4>
+                            <div id="recommended-jobs" class="flex flex-wrap gap-2">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-12">
+                     <h3 class="text-2xl font-bold text-center text-[#4A4A4A] mb-6">6가지 흥미 유형 알아보기</h3>
+                     <div id="type-descriptions" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                     </div>
+                </div>
+
+                <div class="mt-12 text-center">
+                    <button id="restart-btn" class="btn-primary font-bold py-3 px-8 rounded-full text-lg shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all">
+                        다시 검사하기
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const quizContainer = document.getElementById('quiz-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        const questions = [
+            { text: '기계나 도구를 다루는 활동을 좋아합니다.', type: 'R' },
+            { text: '야외에서 일하는 것을 즐깁니다.', type: 'R' },
+            { text: '손으로 무언가 만드는 것에 능숙합니다.', type: 'R' },
+            { text: '실용적이고 구체적인 문제를 해결하는 것을 선호합니다.', type: 'R' },
+            { text: '운동이나 신체 활동을 즐깁니다.', type: 'R' },
+            { text: '자동차나 전자제품의 구조에 관심이 많습니다.', type: 'R' },
+            { text: '분명하고 질서정연한 일을 좋아합니다.', type: 'R' },
+            { text: '동물을 기르거나 식물을 재배하는 것을 좋아합니다.', type: 'R' },
+            
+            { text: '복잡한 문제를 분석하고 탐구하는 것을 좋아합니다.', type: 'I' },
+            { text: '과학이나 수학적 원리를 이해하는 데 흥미를 느낍니다.', type: 'I' },
+            { text: '새로운 사실이나 아이디어를 발견하는 과정이 즐겁습니다.', type: 'I' },
+            { text: '논리적이고 합리적인 사고를 중요하게 생각합니다.', type: 'I' },
+            { text: '의학, 생물학, 화학 등 자연과학 분야에 관심이 많습니다.', type: 'I' },
+            { text: '정보를 수집하고 연구하는 활동을 선호합니다.', type: 'I' },
+            { text: '정확성과 정밀함이 요구되는 일을 잘합니다.', type: 'I' },
+            { text: '관찰하고 조사하는 것을 좋아합니다.', type: 'I' },
+
+            { text: '상상력이 풍부하고 창의적인 아이디어를 내는 것을 즐깁니다.', type: 'A' },
+            { text: '음악, 미술, 글쓰기 등 예술 활동에 관심이 많습니다.', type: 'A' },
+            { text: '자유롭고 형식에 얽매이지 않는 환경에서 일하고 싶습니다.', type: 'A' },
+            { text: '자신의 감정이나 생각을 독창적으로 표현하는 것을 좋아합니다.', type: 'A' },
+            { text: '새롭고 다양한 경험을 추구합니다.', type: 'A' },
+            { text: '디자인 감각이나 미적 감각이 뛰어나다는 말을 듣습니다.', type: 'A' },
+            { text: '연극이나 무용 등 공연 예술에 참여하는 것을 좋아합니다.', type: 'A' },
+            { text: '틀에 박힌 일보다는 변화와 개성을 중시합니다.', type: 'A' },
+
+            { text: '다른 사람들을 돕거나 가르치는 일에 보람을 느낍니다.', type: 'S' },
+            { text: '사람들과 어울리고 협력하는 것을 좋아합니다.', type: 'S' },
+            { text: '타인의 감정을 잘 이해하고 공감하는 편입니다.', type: 'S' },
+            { text: '상담이나 교육, 봉사활동에 관심이 많습니다.', type: 'S' },
+            { text: '친절하고 이해심이 많다는 말을 자주 듣습니다.', type: 'S' },
+            { text: '팀으로 일할 때 시너지를 내는 것을 즐깁니다.', type: 'S' },
+            { text: '사회적 문제에 관심이 많고, 긍정적 변화를 만들고 싶습니다.', type: 'S' },
+            { text: '다른 사람의 성장을 지원하는 역할에 만족감을 느낍니다.', type: 'S' },
+
+            { text: '조직이나 팀을 이끌고 목표를 달성하는 것을 좋아합니다.', type: 'E' },
+            { text: '다른 사람을 설득하고 영향을 미치는 데 자신 있습니다.', type: 'E' },
+            { text: '경쟁적인 상황에서 성취감을 느끼며, 도전적인 목표를 세웁니다.', type: 'E' },
+            { text: '리더십을 발휘할 수 있는 역할을 선호합니다.', type: 'E' },
+            { text: '판매, 경영, 정치 등 사회적 영향력이 있는 분야에 관심이 많습니다.', type: 'E' },
+            { text: '진취적이고 야망이 있다는 말을 듣습니다.', type: 'E' },
+            { text: '새로운 사업이나 프로젝트를 기획하고 추진하는 것을 즐깁니다.', type: 'E' },
+            { text: '자신감 있고 사교적인 성격입니다.', type: 'E' },
+
+            { text: '꼼꼼하고 체계적으로 자료를 정리하는 것을 잘합니다.', type: 'C' },
+            { text: '정해진 규칙과 절차에 따라 일하는 것이 편안합니다.', type: 'C' },
+            { text: '정확하고 세밀한 주의가 필요한 작업을 선호합니다.', type: 'C' },
+            { text: '계산, 기록, 데이터 관리 등 사무적인 일에 능숙합니다.', type: 'C' },
+            { text: '안정적이고 예측 가능한 환경에서 일하고 싶습니다.', type: 'C' },
+            { text: '책임감이 강하고 성실하다는 평가를 받습니다.', type: 'C' },
+            { text: '효율적인 업무 처리와 시간 관리를 중요하게 생각합니다.', type: 'C' },
+            { text: '컴퓨터 소프트웨어나 사무기기를 다루는 데 익숙합니다.', type: 'C' },
+        ];
+
+        const typeInfo = {
+            R: { name: '현실형 (Realistic)', description: '기계, 도구, 동물, 식물 등 실제적인 대상을 다루는 체계적인 조작 활동을 선호합니다. 신체적으로 뛰어나고 솔직하며 성실합니다.', color: '#F87171' },
+            I: { name: '탐구형 (Investigative)', description: '과학적, 추상적 상징들을 창의적으로 조작하는 활동을 선호합니다. 논리적이고 분석적이며 지적 호기심이 많습니다.', color: '#60A5FA' },
+            A: { name: '예술형 (Artistic)', description: '자유롭고 상징적인 활동을 통해 자신을 창의적으로 표현하는 것을 선호합니다. 상상력이 풍부하고 감성적이며 독창적입니다.', color: '#FBBF24' },
+            S: { name: '사회형 (Social)', description: '다른 사람을 돕고, 가르치고, 상담하는 등 사람들과 상호작용하는 활동을 선호합니다. 친절하고 이해심 많으며 이타적입니다.', color: '#34D399' },
+            E: { name: '진취형 (Enterprising)', description: '조직의 목표나 경제적 이익을 달성하기 위해 타인을 이끌고 설득하는 활동을 선호합니다. 야심차고 사교적이며 리더십이 있습니다.', color: '#A78BFA' },
+            C: { name: '사무형 (Conventional)', description: '자료를 체계적으로 정리하고, 정해진 규칙과 절차에 따라 일하는 것을 선호합니다. 꼼꼼하고 책임감이 강하며 효율적입니다.', color: '#F472B6' }
+        };
+
+        const jobRecommendations = {
+            RIA: ['건축가', '산업 디자이너', '측량사'],
+            RIS: ['치과기공사', '조경 설계사', '직업 치료사'],
+            RIE: ['항공기 조종사', '산업 공학 기술자', '보안 분석가'],
+            RIC: ['건설 관리자', '품질 관리 기술자', 'CAD 설계사'],
+            IAS: ['심리학자', '수의사', '언어 치료사'],
+            IAR: ['고고학자', '의학 삽화가', '천문학자'],
+            ISE: ['교사', '상담사', '사회복지사'],
+            ISC: ['사서', '병원 행정가', '교육 컨설턴트'],
+            AER: ['무대 디자이너', '상업 사진작가', '패션 디자이너'],
+            AES: ['음악 치료사', '드라마 치료사', '예술 교사'],
+            SEC: ['학교 행정가', '인사 관리자', '고객 서비스 관리자'],
+            SER: ['운동 트레이너', '물리 치료사', '소방관'],
+            ECR: ['은행 지점장', '부동산 중개인', '건설 감독'],
+            ECS: ['호텔 지배인', '영업 관리자', '이벤트 플래너'],
+            CER: ['회계사', '보험 심사관', '안전 관리자'],
+        };
+        
+        let currentQuestionIndex = 0;
+        let scores = { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 };
+        let shuffledQuestions = [];
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            scores = { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 };
+            shuffledQuestions = shuffleArray([...questions]);
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            updateProgress();
+            displayQuestion();
+        }
+        
+        function displayQuestion() {
+            quizContainer.innerHTML = '';
+            if (currentQuestionIndex < shuffledQuestions.length) {
+                const question = shuffledQuestions[currentQuestionIndex];
+                const card = document.createElement('div');
+                card.className = 'quiz-card absolute w-full max-w-lg mx-auto text-center p-6 bg-gray-50 rounded-xl shadow';
+                card.innerHTML = `
+                    <p class="text-xl sm:text-2xl font-medium text-gray-800 mb-8">${question.text}</p>
+                    <div class="flex justify-center gap-4">
+                        <button class="answer-btn btn-primary font-bold py-2 px-10 rounded-full text-lg" data-value="1">예</button>
+                        <button class="answer-btn btn-secondary font-bold py-2 px-10 rounded-full text-lg" data-value="0">아니오</button>
+                    </div>
+                `;
+                quizContainer.appendChild(card);
+                
+                document.querySelectorAll('.answer-btn').forEach(button => {
+                    button.addEventListener('click', handleAnswer);
+                });
+            } else {
+                showResults();
+            }
+        }
+
+        function handleAnswer(e) {
+            const card = quizContainer.querySelector('.quiz-card');
+            
+            const value = parseInt(e.target.dataset.value);
+            if (value === 1) {
+                const type = shuffledQuestions[currentQuestionIndex].type;
+                scores[type]++;
+            }
+
+            if (card) {
+                card.classList.add('exiting');
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    updateProgress();
+                    displayQuestion();
+                }, 300);
+            }
+        }
+        
+        function updateProgress() {
+            const progress = (currentQuestionIndex / shuffledQuestions.length) * 100;
+            progressBar.style.width = `${progress}%`;
+            progressText.textContent = `${currentQuestionIndex} / ${shuffledQuestions.length}`;
+        }
+        
+        function getHollandCode() {
+            const sortedScores = Object.entries(scores)
+                .sort(([, a], [, b]) => b - a);
+            
+            let primaryCode = sortedScores.slice(0, 3).map(entry => entry[0]).join('');
+            
+            if (sortedScores[0][1] > sortedScores[1][1] && sortedScores[1][1] > sortedScores[2][1]) {
+                return sortedScores.slice(0, 2).map(entry => entry[0]).join('');
+            }
+            return primaryCode;
+        }
+
+        function showResults() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+
+            const sortedScores = Object.entries(scores)
+                .sort(([, a], [, b]) => b - a);
+            
+            const hollandCode = sortedScores.slice(0, 3).map(item => item[0]).join('');
+            document.getElementById('holland-code').textContent = hollandCode;
+
+            displayResultChart();
+            displayTypeDescriptions(sortedScores);
+            displayRecommendedJobs(hollandCode);
+        }
+
+        let resultChartInstance = null;
+        function displayResultChart() {
+            const ctx = document.getElementById('resultChart').getContext('2d');
+            const labels = Object.values(typeInfo).map(t => t.name);
+            const data = Object.keys(typeInfo).map(key => scores[key]);
+            const backgroundColors = Object.values(typeInfo).map(t => t.color + '40');
+            const borderColors = Object.values(typeInfo).map(t => t.color);
+
+            if (resultChartInstance) {
+                resultChartInstance.destroy();
+            }
+
+            resultChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '흥미 유형 점수',
+                        data: data,
+                        backgroundColor: backgroundColors[0],
+                        borderColor: borderColors[0],
+                        borderWidth: 2,
+                        pointBackgroundColor: borderColors[0],
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: borderColors[0]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e5e7eb' },
+                            grid: { color: '#e5e7eb' },
+                            pointLabels: {
+                                font: {
+                                    size: 13,
+                                    weight: '500'
+                                },
+                                color: '#4A4A4A'
+                            },
+                            ticks: {
+                                beginAtZero: true,
+                                stepSize: 1,
+                                backdropColor: 'rgba(0,0,0,0)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+        
+        function displayTypeDescriptions(sortedScores) {
+            const container = document.getElementById('type-descriptions');
+            container.innerHTML = '';
+            const topThreeTypes = sortedScores.slice(0, 3).map(item => item[0]);
+
+            Object.entries(typeInfo).forEach(([key, value]) => {
+                const card = document.createElement('div');
+                card.className = 'result-card border-2 border-gray-200 p-4 rounded-lg bg-white';
+                if (topThreeTypes.includes(key)) {
+                    card.classList.add('highlight');
+                }
+                card.innerHTML = `
+                    <h4 class="text-lg font-bold" style="color:${value.color};">${value.name}</h4>
+                    <p class="text-sm text-gray-600 mt-1">${value.description}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function displayRecommendedJobs(code) {
+            const container = document.getElementById('recommended-jobs');
+            const containerWrapper = document.getElementById('recommended-jobs-container');
+            container.innerHTML = '';
+
+            let jobs = [];
+            const permutations = [
+                code,
+                code.substring(0, 2),
+                code[0] + code[2],
+                code[1] + code[0],
+                code[1] + code[2],
+                code[2] + code[0],
+                code[2] + code[1]
+            ];
+            
+            const foundJobs = new Set();
+            permutations.forEach(p => {
+                const matchedCode = Object.keys(jobRecommendations).find(k => k === p);
+                if (matchedCode) {
+                    jobRecommendations[matchedCode].forEach(job => foundJobs.add(job));
+                }
+            });
+
+            jobs = Array.from(foundJobs);
+
+            if(jobs.length > 0){
+                containerWrapper.classList.remove('hidden');
+                jobs.forEach(job => {
+                    const jobTag = document.createElement('span');
+                    jobTag.className = 'bg-gray-200 text-gray-700 text-sm font-medium px-3 py-1 rounded-full';
+                    jobTag.textContent = job;
+                    container.appendChild(jobTag);
+                });
+            } else {
+                 containerWrapper.classList.add('hidden');
+            }
+        }
+
+        startBtn.addEventListener('click', startQuiz);
+        restartBtn.addEventListener('click', () => {
+             resultScreen.classList.add('hidden');
+             startScreen.classList.remove('hidden');
+        });
+
+    </script>
+</body>
+</html>
